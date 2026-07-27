@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hostel & College Food Planner</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--bg:#0b0e0c;--panel:#151915;--panel2:#1c211d;--border:#2c342e;--text:#f2f5f1;--muted:#939b95;--accent:#ff7a45;--soft:rgba(255,122,69,.12);--ok:#72d6a0;--oksoft:rgba(114,214,160,.12);--warn:#f2c66d;--warnsoft:rgba(242,198,109,.12);--bad:#ff8d8d;--shadow:0 18px 50px rgba(0,0,0,.3);--r:17px}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 10% 0,rgba(255,122,69,.08),transparent 28%),var(--bg);color:var(--text);font-family:Inter,Segoe UI,Arial,sans-serif}button,input,textarea{font:inherit}button{cursor:pointer}
+.top{position:sticky;top:0;z-index:30;display:flex;justify-content:space-between;align-items:center;gap:18px;padding:14px clamp(15px,4vw,48px);border-bottom:1px solid #ffffff0d;background:#0b0e0cea;backdrop-filter:blur(14px)}
+.brand{display:flex;align-items:center;gap:10px}.logo{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--accent);color:#25140c;font-weight:900}.brand b{font-size:14px}.brand small{display:block;margin-top:2px;color:var(--muted)}
+.nav{display:flex;gap:6px}.nav button{padding:8px 10px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--muted);font-size:12px}.nav button.active{border-color:var(--border);background:var(--panel2);color:var(--text)}
+.conn{display:flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid var(--border);border-radius:999px;background:var(--panel2);color:var(--muted);font-size:11px}.dot{width:8px;height:8px;border-radius:50%;background:var(--warn)}.dot.on{background:var(--ok)}.dot.off{background:var(--bad)}
+.page{width:min(1450px,calc(100% - 28px));margin:auto;padding:28px 0 48px}.hero,.workspace{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px}.workspace{margin-top:20px;align-items:start}
+.card{border:1px solid var(--border);border-radius:var(--r);background:linear-gradient(180deg,#ffffff05,transparent),var(--panel);box-shadow:var(--shadow)}.request{padding:clamp(20px,3vw,32px)}.eyebrow{color:var(--accent);font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}.request h1{max-width:800px;margin:9px 0 0;font-size:clamp(30px,4vw,52px);line-height:1.03;letter-spacing:-.04em}.request h1 span{color:var(--accent)}.lead{max-width:800px;margin:14px 0 0;color:var(--muted);font-size:14px;line-height:1.7}
+.switch{display:inline-flex;gap:5px;margin-top:22px;padding:5px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}.switch button{padding:9px 12px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:12px;font-weight:750}.switch button.active{background:var(--accent);color:#25140c}
+.event-form{display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:16px;padding:15px;border:1px solid var(--border);border-radius:13px;background:var(--panel2)}.event-form.show{display:grid}.field.wide{grid-column:span 2}.field label{display:block;margin-bottom:5px;color:var(--muted);font-size:9px;font-weight:750;text-transform:uppercase}.field input{width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:8px;outline:none;background:#232923;color:var(--text);font-size:12px}.field input:focus{border-color:var(--accent)}.form-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px}
+.btn{padding:10px 13px;border-radius:9px;font-weight:750}.primary{border:0;background:var(--accent);color:#25140c}.secondary{border:1px solid var(--border);background:var(--panel2);color:var(--text)}.ghost{border:1px solid var(--border);background:transparent;color:var(--muted)}.btn:disabled{opacity:.5;cursor:not-allowed}
+.composer{margin-top:16px;padding:13px;border:1px solid var(--border);border-radius:14px;background:var(--bg)}.composer textarea{width:100%;min-height:92px;resize:vertical;border:0;outline:none;background:transparent;color:var(--text);font-size:14px;line-height:1.6}.composer-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:9px}.hint{color:var(--muted);font-size:10px}.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.chip{padding:7px 10px;border:1px solid var(--border);border-radius:999px;background:var(--panel2);color:var(--muted);font-size:10px}
+.overview{padding:20px}.overview h2,.panel-head h2,.mini h3{margin:0}.overview p,.panel-head p,.mini p{margin:5px 0 0;color:var(--muted);font-size:11px;line-height:1.55}.stats{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px}.stat{padding:12px;border:1px solid var(--border);border-radius:11px;background:var(--panel2)}.stat strong{display:block;font-size:17px}.stat span{display:block;margin-top:3px;color:var(--muted);font-size:9px;text-transform:uppercase}.actions{display:grid;gap:8px;margin-top:16px}
+.results{overflow:hidden}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:17px 19px;border-bottom:1px solid var(--border)}.count{padding:6px 8px;border:1px solid var(--border);border-radius:999px;background:var(--panel2);color:var(--muted);font-size:9px}.content{min-height:410px;padding:18px}.empty{display:grid;place-items:center;min-height:360px;text-align:center;color:var(--muted)}.empty .icon{display:grid;place-items:center;width:60px;height:60px;margin:auto;border:1px solid var(--border);border-radius:17px;background:var(--panel2);font-size:26px}.empty h3{margin:14px 0 0;color:var(--text)}.empty p{max-width:470px;margin:7px auto 0;font-size:12px;line-height:1.6}
+.summary{padding:14px;border:1px solid var(--border);border-radius:13px;background:var(--panel2)}.summary-top{display:flex;justify-content:space-between;gap:10px}.summary b{font-size:14px}.summary-text{margin-top:6px;color:var(--muted);font-size:11px;line-height:1.55}.mode-badge{height:max-content;padding:6px 8px;border-radius:999px;background:var(--soft);color:var(--accent);font-size:9px;font-weight:800;text-transform:uppercase}.summary-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}.sum-chip{padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--muted);font-size:10px}.missing{margin-top:10px;padding:9px 10px;border:1px solid var(--warn);border-radius:9px;background:var(--warnsoft);color:var(--warn);font-size:10px;line-height:1.5}
+.plan-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}.plan{overflow:hidden;border:1px solid var(--border);border-radius:14px;background:var(--panel2)}.plan.best{border-color:var(--accent)}.plan-top{display:flex;justify-content:space-between;gap:10px;padding:14px;border-bottom:1px solid var(--border)}.best-label{margin-bottom:4px;color:var(--accent);font-size:8px;font-weight:900;text-transform:uppercase}.plan-name{font-size:14px;font-weight:800}.plan-meta{margin-top:4px;color:var(--muted);font-size:10px}.total{height:max-content;padding:7px 9px;border-radius:9px;background:var(--oksoft);color:var(--ok);font-size:11px;font-weight:850}.capacity{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px 0}.cap{padding:5px 7px;border:1px solid var(--border);border-radius:7px;background:var(--panel);color:var(--muted);font-size:9px}
+.items{display:grid;gap:8px;padding:12px 14px}.item{display:grid;grid-template-columns:54px minmax(0,1fr) auto;align-items:center;gap:9px;padding:8px;border:1px solid var(--border);border-radius:9px;background:var(--panel)}.item img{width:54px;height:54px;border-radius:8px;object-fit:cover}.item-name{font-size:11px;font-weight:750}.item-meta{margin-top:3px;color:var(--muted);font-size:9px}.item-price{font-size:11px;font-weight:800}.costs{padding:12px 14px 14px;border-top:1px solid var(--border)}.row{display:flex;justify-content:space-between;gap:10px;margin-top:6px;color:var(--muted);font-size:10px}.row.discount{color:var(--ok)}.row.final{margin-top:9px;padding-top:9px;border-top:1px solid var(--border);color:var(--text);font-size:12px;font-weight:850}.row.plate{color:var(--accent);font-weight:750}.budget{display:inline-flex;margin-top:9px;padding:5px 7px;border-radius:7px;font-size:9px}.budget.ok{background:var(--oksoft);color:var(--ok)}.budget.over{background:#ff8d8d1f;color:var(--bad)}.warnings{display:grid;gap:5px;margin-top:9px}.warning{padding:7px 8px;border:1px solid var(--warn);border-radius:7px;background:var(--warnsoft);color:var(--warn);font-size:9px;line-height:1.4}.plan-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}.plan-actions .btn{flex:1;min-width:115px;padding:8px 9px;font-size:10px}
+.right{display:grid;gap:14px}.mini{padding:15px}.approval,.agents,.timeline,.logs{display:grid;gap:7px;margin-top:11px}.step,.agent{padding:8px 9px;border:1px solid var(--border);border-radius:8px;background:var(--panel2);color:var(--muted);font-size:10px}.step{display:flex;justify-content:space-between}.step.current,.agent.active{border-color:var(--accent);color:var(--text)}.step.done,.agent.done{border-color:var(--ok);color:var(--ok)}.agent-top{display:flex;justify-content:space-between;gap:8px}.agent-name{color:var(--text);font-weight:750}.agent-state{font-size:8px;text-transform:uppercase}.agent-msg{margin-top:4px;font-size:9px;line-height:1.4}.tl{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:10px}.tl-dot{width:13px;height:13px;border:2px solid var(--border);border-radius:50%}.tl.current{color:var(--text)}.tl.current .tl-dot{border-color:var(--accent);background:var(--soft)}.tl.done{color:var(--ok)}.tl.done .tl-dot{border-color:var(--ok);background:var(--ok)}.logs{max-height:160px;overflow:auto}.log{color:var(--muted);font:9px/1.45 Consolas,monospace}
+.loc-summary{margin-top:11px;padding:9px;border:1px solid var(--border);border-radius:9px;background:var(--panel2);color:var(--muted);font-size:10px;line-height:1.5}
+.modal{position:fixed;inset:0;z-index:90;display:none;place-items:center;padding:18px;background:#000b;backdrop-filter:blur(6px)}.modal.open{display:grid}.modal-card{width:min(950px,100%);overflow:hidden;border:1px solid var(--border);border-radius:16px;background:var(--panel);box-shadow:var(--shadow)}.modal-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--border)}.modal-body{display:grid;grid-template-columns:270px minmax(0,1fr);min-height:500px}.map-controls{padding:14px;border-right:1px solid var(--border)}#map{min-height:500px}.radius{display:flex;gap:6px;margin-top:11px}.radius button{flex:1;padding:6px;border:1px solid var(--border);border-radius:7px;background:var(--panel2);color:var(--muted);font-size:9px}.radius button.active{border-color:var(--accent);background:var(--soft);color:var(--accent)}.nearby{display:grid;gap:6px;margin-top:12px}.near{display:flex;justify-content:space-between;gap:8px;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--panel2);font-size:9px}.near b{font-size:10px}.near small{display:block;margin-top:2px;color:var(--muted)}.distance{color:var(--ok);text-align:right}
+.toast{position:fixed;right:18px;bottom:18px;z-index:110;display:none;max-width:340px;padding:11px 13px;border:1px solid var(--border);border-radius:10px;background:#242b25;box-shadow:var(--shadow);font-size:11px}.toast.show{display:block}
+@media(max-width:1150px){.hero,.workspace{grid-template-columns:1fr}.right{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:820px){.nav{display:none}.event-form{grid-template-columns:repeat(2,minmax(0,1fr))}.plan-grid,.right{grid-template-columns:1fr}.modal-body{grid-template-columns:1fr}.map-controls{border-right:0;border-bottom:1px solid var(--border)}#map{min-height:360px}}@media(max-width:560px){.page{width:calc(100% - 16px);padding-top:16px}.top{padding:11px}.brand small,#connectionText{display:none}.request,.overview{padding:17px}.event-form{grid-template-columns:1fr}.field.wide{grid-column:auto}.composer-foot{align-items:stretch;flex-direction:column}.composer-foot .btn{width:100%}.item{grid-template-columns:48px minmax(0,1fr)}.item img{width:48px;height:48px}.item-price{grid-column:2}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><div class="logo">F</div><div><b>Hostel & College Food Planner</b><small>AI group ordering and event catering</small></div></div>
+  <nav class="nav"><button class="active">New Order</button><button>College Events</button><button>Quotations</button><button>Orders</button><button>Vendors</button></nav>
+  <div class="conn"><span class="dot" id="connDot"></span><span id="connectionText">Connecting</span></div>
+</header>
+
+<main class="page">
+<section class="hero">
+  <article class="card request">
+    <div class="eyebrow">Smart food orchestration</div>
+    <h1>Plan food for a hostel group or an entire <span>college event.</span></h1>
+    <p class="lead">Use natural language or the event form. The system calculates quantities, capacity, bulk discounts, GST, delivery fees and final cost per plate.</p>
+
+    <div class="switch">
+      <button id="studentBtn" class="active" onclick="setMode('student_group')">Student Group</button>
+      <button id="eventBtn" onclick="setMode('college_event')">College Event</button>
+    </div>
+
+    <div class="event-form" id="eventForm">
+      <div class="field wide"><label>Event name</label><input id="eventName" placeholder="Annual Day"></div>
+      <div class="field"><label>Event date</label><input id="eventDate" type="date"></div>
+      <div class="field"><label>Delivery time</label><input id="eventTime" type="time"></div>
+      <div class="field wide"><label>Venue</label><input id="eventVenue" placeholder="College Auditorium"></div>
+      <div class="field"><label>People</label><input id="people" type="number" min="1" placeholder="300"></div>
+      <div class="field"><label>Total budget</label><input id="budget" type="number" min="1" placeholder="60000"></div>
+      <div class="field"><label>Vegetarian</label><input id="veg" type="number" min="0" placeholder="250"></div>
+      <div class="field"><label>Non-vegetarian</label><input id="nonVeg" type="number" min="0" placeholder="50"></div>
+      <div class="field"><label>Special diet</label><input id="special" type="number" min="0" placeholder="0"></div>
+      <div class="field"><label>Contact person</label><input id="contact" placeholder="Ramesh"></div>
+      <div class="form-actions"><button class="btn ghost" onclick="clearEventForm()">Clear</button><button class="btn secondary" onclick="buildEventRequest()">Build request</button></div>
+    </div>
+
+    <div class="composer">
+      <textarea id="requestInput" placeholder="Dinner for 4 students under ₹900. Two vegetarian and two chicken meals. Delivery within 40 minutes."></textarea>
+      <div class="composer-foot"><span class="hint">Press Ctrl + Enter to generate</span><button class="btn primary" id="generateBtn" onclick="sendRequest()">Generate meal plans</button></div>
+    </div>
+
+    <div class="chips" id="chips">
+      <button class="chip" onclick="usePrompt('dinner for 4 members dhum biryani from silver dhum biryani')">Silver Dum Biryani (Live Swiggy)</button>
+      <button class="chip" onclick="usePrompt('Order Chicken Dum Biryani from Silver Dum Biryani - Original under ₹600 using my Home address.')">Silver Dum Biryani - Original</button>
+      <button class="chip" onclick="usePrompt('Dinner for 4 students under ₹900. Two vegetarian and two chicken meals. Delivery within 40 minutes.')">4 students · mixed dinner</button>
+      <button class="chip" onclick="usePrompt('Affordable biryani for 6 hostel students under ₹1500 and delivery within 35 minutes.')">Hostel biryani</button>
+    </div>
+  </article>
+
+  <aside class="card overview">
+    <h2>Planning overview</h2><p>Immediate hostel orders and scheduled bulk catering in one dashboard.</p>
+    <div class="stats">
+      <div class="stat"><strong id="statMode">Small</strong><span>Order type</span></div>
+      <div class="stat"><strong id="statPeople">—</strong><span>People</span></div>
+      <div class="stat"><strong id="statBudget">—</strong><span>Budget</span></div>
+      <div class="stat"><strong id="statPlans">0</strong><span>Plans</span></div>
+    </div>
+    <div class="actions"><button class="btn secondary" onclick="openMap()">Location & nearby vendors</button><button class="btn ghost" onclick="document.getElementById('results').scrollIntoView({behavior:'smooth'})">View recommendations</button></div>
+  </aside>
+</section>
+
+<section class="workspace">
+  <section class="card results" id="results">
+    <div class="panel-head"><div><h2>Recommended food plans</h2><p>Vendor, food mix, capacity, cost and approval actions.</p></div><span class="count" id="resultCount">0 plans</span></div>
+    <div class="content" id="resultsContent"><div class="empty"><div><div class="icon">🍽️</div><h3>Your meal plans will appear here</h3><p>Enter a request above. For large orders, switch to College Event mode and use the structured form.</p></div></div></div>
+  </section>
+
+  <aside class="right">
+    <section class="card mini"><h3>Approval workflow</h3><p>Bulk orders can be prepared as quotations and sent for approval.</p><div class="approval" id="approval"></div></section>
+    <section class="card mini"><h3>Live agent activity</h3><p>Real-time status through Socket.IO.</p><div class="agents" id="agents"></div></section>
+    <section class="card mini"><h3>Order timeline</h3><div class="timeline" id="timeline"><div class="tl current"><span class="tl-dot"></span>No active order</div></div></section>
+    <section class="card mini"><h3>Location</h3><p>Use GPS only when distance-based vendor results are needed.</p><div class="loc-summary" id="locationSummary">Location has not been shared.</div><button class="btn secondary" style="width:100%;margin-top:9px" onclick="openMap()">Manage location</button></section>
+    <section class="card mini"><h3>Activity log</h3><div class="logs" id="logs"></div></section>
+  </aside>
+</section>
+</main>
+
+<div class="modal" id="mapModal" onclick="if(event.target.id==='mapModal')closeMap()">
+  <div class="modal-card">
+    <div class="modal-head"><div><b>Location and nearby vendors</b><div style="color:var(--muted);font-size:10px;margin-top:3px">Share location, set hostel and view nearby restaurants.</div></div><button class="btn ghost" onclick="closeMap()">Close</button></div>
+    <div class="modal-body">
+      <div class="map-controls">
+        <button class="btn primary" id="shareBtn" style="width:100%" onclick="requestLocation()">Share my location</button>
+        <button class="btn secondary" id="hostelBtn" style="width:100%;margin-top:7px" onclick="saveHostel()" disabled>Set as hostel</button>
+        <div class="loc-summary" id="modalLocation">No location shared.</div>
+        <div class="radius"><button data-r="2" onclick="nearby(2)">2 km</button><button class="active" data-r="5" onclick="nearby(5)">5 km</button><button data-r="10" onclick="nearby(10)">10 km</button></div>
+        <div class="nearby" id="nearbyList"><div style="color:var(--muted);font-size:10px">Share location to view nearby vendors.</div></div>
+      </div>
+      <div id="map"></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const USER='demo_user';
+let mode='student_group', result=null, plans=[];
+const agentNames={orchestrator:'Orchestrator Agent',recommendation:'Recommendation Agent',budget:'Budget Agent',automation:'Automation Agent',voice:'Voice Agent'};
+const stages=[['confirmed','Order confirmed'],['preparing','Preparing'],['out_for_delivery','Out for delivery'],['delivered','Delivered']];
+
+function esc(v){return String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#039;')}
+function money(v){return Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2})}
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),3000)}
+function log(t){const e=document.getElementById('logs'),d=document.createElement('div');d.className='log';d.textContent=new Date().toLocaleTimeString()+'  '+t;e.prepend(d)}
+function usePrompt(t){document.getElementById('requestInput').value=t}
+
+function setMode(m){
+  mode=m; const event=m==='college_event';
+  document.getElementById('studentBtn').classList.toggle('active',!event);
+  document.getElementById('eventBtn').classList.toggle('active',event);
+  document.getElementById('eventForm').classList.toggle('show',event);
+  document.getElementById('statMode').textContent=event?'Bulk':'Small';
+  document.getElementById('requestInput').placeholder=event?'Arrange lunch for 300 students for Annual Day. 250 vegetarian, 50 non-vegetarian, budget ₹60,000, delivery before 12:30 PM.':'dinner for 4 members dhum biryani from silver dhum biryani';
+  document.getElementById('chips').innerHTML=event
+    ? `<button class="chip" onclick="usePrompt('Arrange lunch for 300 students for Annual Day on 20 August 2026. 250 vegetarian meals and 50 non-vegetarian meals. Total budget is ₹60000. Delivery before 12:30 PM. Venue is College Auditorium. Contact person is Ramesh.')">Annual Day · 300 people</button><button class="chip" onclick="usePrompt('Arrange breakfast for 120 students for a workshop. 120 vegetarian meals. Total budget is ₹18000. Delivery before 8:00 AM. Venue is Seminar Hall.')">Workshop breakfast</button>`
+    : `<button class="chip" onclick="usePrompt('dinner for 4 members dhum biryani from silver dhum biryani')">Silver Dum Biryani (Live Swiggy)</button><button class="chip" onclick="usePrompt('Order Chicken Dum Biryani from Silver Dum Biryani - Original under ₹600 using my Home address.')">Silver Dum Biryani - Original</button><button class="chip" onclick="usePrompt('Dinner for 4 students under ₹900. Two vegetarian and two chicken meals. Delivery within 40 minutes.')">4 students · mixed dinner</button><button class="chip" onclick="usePrompt('Affordable biryani for 6 hostel students under ₹1500 and delivery within 35 minutes.')">Hostel biryani</button>`;
+}
+function clearEventForm(){document.querySelectorAll('#eventForm input').forEach(i=>i.value='')}
+function buildEventRequest(){
+  const g=id=>document.getElementById(id).value.trim(), n=id=>Number(g(id)||0);
+  if(!n('people')||!n('budget'))return toast('Enter people and total budget.');
+  let q=`Arrange food for ${n('people')} students for ${g('eventName')||'College Event'}`;
+  if(g('eventDate'))q+=` on ${g('eventDate')}`;
+  q+=`. `+`${n('veg')} vegetarian meals and ${n('nonVeg')} non-vegetarian meals.`;
+  if(n('special'))q+=` ${n('special')} special-diet meals.`;
+  q+=` Total budget is ₹${n('budget')}.`;
+  if(g('eventTime'))q+=` Delivery should be before ${g('eventTime')}.`;
+  if(g('eventVenue'))q+=` Venue is ${g('eventVenue')}.`;
+  if(g('contact'))q+=` Contact person is ${g('contact')}.`;
+  document.getElementById('requestInput').value=q; toast('Event request created.');
+}
+
+function resetApproval(step=0){
+  const names=['Request created','Quotation generated','Management approval','Order confirmed'];
+  document.getElementById('approval').innerHTML=names.map((n,i)=>`<div class="step ${i<step?'done':i===step?'current':''}"><span>${n}</span><span>${i<step?'Done':i===step?'Current':'Waiting'}</span></div>`).join('');
+}
+function renderAgents(){
+  document.getElementById('agents').innerHTML=Object.entries(agentNames).map(([k,v])=>`<div class="agent" id="agent-${k}"><div class="agent-top"><span class="agent-name">${v}</span><span class="agent-state" id="state-${k}">idle</span></div><div class="agent-msg" id="msg-${k}">Waiting for a request.</div></div>`).join('');
+}
+function agent(k,s,m){const c=document.getElementById('agent-'+k);if(!c)return;c.classList.remove('active','done');if(['working','thinking'].includes(s))c.classList.add('active');if(['done','complete'].includes(s))c.classList.add('done');document.getElementById('state-'+k).textContent=s;document.getElementById('msg-'+k).textContent=m||'Status updated.'}
+
+function summary(data){
+  const i=data.intent||{}, missing=Array.isArray(data.missingInformation)?data.missingInformation:[];
+  const chips=[`${i.groupSize||1} people`,`₹${money(i.budget)} budget`];
+  if(i.vegCount>0)chips.push(`${i.vegCount} veg`);
+  if(i.nonVegCount>0)chips.push(`${i.nonVegCount} non-veg`);
+  if(i.specialDietCount>0)chips.push(`${i.specialDietCount} special diet`);
+  if(i.requestedDish)chips.push(`Dish: ${i.requestedDish}`);
+  if(i.preferredRestaurant)chips.push(`Restaurant: ${i.preferredRestaurant}`);
+  if(i.eventName)chips.push(i.eventName);if(i.eventDate)chips.push('Date: '+i.eventDate);if(i.deliveryTime)chips.push('By '+i.deliveryTime);if(i.venue)chips.push('Venue: '+i.venue);
+
+  const isSwiggy = data.source === 'swiggy' || (data.plans && data.plans.some(p => p.isLiveSwiggy));
+  const badgeLabel = isSwiggy ? 'Live Swiggy result' : (data.orderMode==='college_event'?'College event':'Student group');
+  const badgeStyle = isSwiggy ? 'background:rgba(114,214,160,.15);color:#72d6a0;' : '';
+
+  let noticeBox = '';
+  if (data.error) {
+    noticeBox = `<div class="missing" style="border-color:var(--bad);background:#ff8d8d1f;color:var(--bad);">${esc(data.error)}</div>`;
+  } else if (data.fallbackNotice) {
+    noticeBox = `<div class="missing" style="border-color:var(--warn);background:var(--warnsoft);color:var(--warn);">${esc(data.fallbackNotice)}</div>`;
+  }
+
+  return `<div class="summary"><div class="summary-top"><div><b>Request understood</b><div class="summary-text">${esc(data.message||'Meal request processed.')}</div></div><span class="mode-badge" style="${badgeStyle}">${badgeLabel}</span></div><div class="summary-chips">${chips.map(x=>`<span class="sum-chip">${esc(x)}</span>`).join('')}</div>${noticeBox}${missing.length?`<div class="missing">Missing before confirmation: ${missing.map(esc).join(', ')}.</div>`:''}</div>`;
+}
+function planCard(p,idx,isEvent){
+  const isSwiggy = p.source === 'swiggy' || p.isLiveSwiggy;
+  const items=(p.items||[]).map(x=>`<div class="item"><img src="${esc(x.imageUrl||'/images/food/chicken-biryani.jpg')}" onerror="this.onerror=null;this.src='/images/food/chicken-biryani.jpg'"><div><div class="item-name">${x.quantity} × ${esc(x.itemName)}</div><div class="item-meta">${x.vegetarian?'Vegetarian':'Non-vegetarian'} · ₹${money(x.unitPrice)} each</div></div><div class="item-price">₹${money(x.totalPrice)}</div></div>`).join('');
+  const warnings=(p.warnings||[]).map(w=>`<div class="warning">${esc(w)}</div>`).join('');
+  const payload=JSON.stringify({name:p.restaurantName,items:(p.items||[]).map(x=>x.itemName),amount:Number(p.grandTotal||0)}).replace(/'/g,'&apos;');
+  const ok=!!p.withinBudget, rem=Number(p.budgetRemaining||0);
+  const statusStr = p.availabilityStatus ? ` · Status: ${p.availabilityStatus}` : '';
+  const distStr = p.distanceKm ? ` · ${p.distanceKm} km` : '';
+
+  return `<article class="plan ${idx===0?'best':''}">
+    <div class="plan-top"><div>${idx===0?'<div class="best-label">' + (isSwiggy ? '★ Live Swiggy Match' : 'Best option') + '</div>':''}<div class="plan-name">${esc(p.restaurantName)}</div><div class="plan-meta">★ ${p.rating||0} · ${p.deliveryTime||0} min${distStr}${statusStr} · ${(p.cuisines||[]).map(esc).join(', ')}</div></div><span class="total">₹${money(p.grandTotal)}</span></div>
+    <div class="capacity"><span class="cap">${isSwiggy ? 'Live MCP Verified' : 'Capacity ' + (p.maximumCapacity||0)}</span>${p.isBulkOrder?'<span class="cap">Bulk order</span>':''}</div>
+    <div class="items">${items}</div>
+    <div class="costs">
+      <div class="row"><span>Food subtotal</span><span>₹${money(p.foodSubtotal)}</span></div>
+      ${Number(p.bulkDiscountAmount||0)>0?`<div class="row discount"><span>Bulk discount (${p.bulkDiscountPercentage||0}%)</span><span>- ₹${money(p.bulkDiscountAmount)}</span></div>`:''}
+      <div class="row"><span>GST (${p.gstPercentage||0}%)</span><span>₹${money(p.gstAmount)}</span></div>
+      <div class="row"><span>Delivery fee</span><span>₹${money(p.deliveryFee)}</span></div>
+      <div class="row final"><span>Final total</span><span>₹${money(p.grandTotal)}</span></div>
+      <div class="row plate"><span>Cost per plate</span><span>₹${money(p.finalCostPerPlate)}</span></div>
+      <span class="budget ${ok?'ok':'over'}">${ok?'₹'+money(rem)+' remaining':'₹'+money(Math.abs(rem))+' over budget'}</span>
+      ${warnings?`<div class="warnings">${warnings}</div>`:''}
+      <div class="plan-actions">${isEvent
+        ? `<button class="btn secondary" onclick="quote(${idx})">Download quotation</button><button class="btn primary" ${ok?'':'disabled'} onclick="approval(${idx})">Send for approval</button>`
+        : `<button class="btn primary" ${ok?'':'disabled'} onclick='place(${payload})'>Confirm order</button>`}
+      </div>
+    </div>
+  </article>`;
+}
+function render(data){
+  result=data;plans=Array.isArray(data.plans)?data.plans:[];const isEvent=data.orderMode==='college_event';
+  document.getElementById('resultCount').textContent=`${plans.length} plan${plans.length===1?'':'s'}`;
+  document.getElementById('statMode').textContent=isEvent?'Bulk':'Small';
+  document.getElementById('statPeople').textContent=data.intent?.groupSize||'—';
+  document.getElementById('statBudget').textContent=data.intent?.budget?'₹'+money(data.intent.budget):'—';
+  document.getElementById('statPlans').textContent=plans.length;
+  document.getElementById('resultsContent').innerHTML=summary(data)+(plans.length?`<div class="plan-grid">${plans.map((p,i)=>planCard(p,i,isEvent)).join('')}</div>`:`<div class="empty"><div><div class="icon">⚠️</div><h3>${esc(data.error || 'No complete plan found')}</h3><p>Please verify the restaurant name, address, or budget.</p></div></div>`);
+  if(isEvent)resetApproval(0);
+}
+
+async function sendRequest(){
+  const q=document.getElementById('requestInput').value.trim(),b=document.getElementById('generateBtn');if(!q)return toast('Enter a food request first.');
+  b.disabled=true;b.textContent='Generating...';agent('orchestrator','thinking','Understanding the request.');agent('recommendation','working','Checking vendors and capacity.');agent('budget','working','Calculating discount, GST and total.');log('Meal planning started.');
+  try{
+    const r=await fetch('/api/hostel-meal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q})}),d=await r.json();if(!r.ok && !d.error)throw new Error('Unable to process request.');
+    render(d);agent('orchestrator','done','Order mode detected.');agent('recommendation','done',`${(d.plans||[]).length} plan(s) found.`);agent('budget','done',(d.plans||[]).length?`Best total ₹${money(d.plans[0].grandTotal)}.`:'No matching plan.');log(`${(d.plans||[]).length} plan(s) generated.`);document.getElementById('results').scrollIntoView({behavior:'smooth'});
+  }catch(e){agent('orchestrator','error',e.message);toast(e.message);log('Request failed: '+e.message)}
+  finally{b.disabled=false;b.textContent='Generate meal plans'}
+}
+
+function quote(i){
+  const p=plans[i],it=result?.intent||{};if(!p)return;
+  const lines=['HOSTEL & COLLEGE FOOD PLANNER','BULK ORDER QUOTATION','',`Event: ${it.eventName||'College Event'}`,`Date: ${it.eventDate||'Not provided'}`,`Delivery: ${it.deliveryTime||'Not provided'}`,`Venue: ${it.venue||'Not provided'}`,`People: ${it.groupSize||0}`,'',`Vendor: ${p.restaurantName}`,'','ITEMS',...(p.items||[]).map(x=>`${x.quantity} × ${x.itemName} @ ₹${money(x.unitPrice)} = ₹${money(x.totalPrice)}`),'',`Food subtotal: ₹${money(p.foodSubtotal)}`,`Bulk discount: - ₹${money(p.bulkDiscountAmount)}`,`GST: ₹${money(p.gstAmount)}`,`Delivery fee: ₹${money(p.deliveryFee)}`,`Final total: ₹${money(p.grandTotal)}`,`Cost per plate: ₹${money(p.finalCostPerPlate)}`];
+  const blob=new Blob([lines.join('\n')],{type:'text/plain'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='college-event-quotation.txt';a.click();URL.revokeObjectURL(url);resetApproval(1);log('Quotation generated.');toast('Quotation downloaded.');
+}
+function approval(i){if(!plans[i])return;resetApproval(2);agent('automation','working','Approval request created.');setTimeout(()=>agent('automation','done','Waiting for management approval.'),700);log('Sent for management approval.');toast('Approval request created. Demo data is not yet stored in a database.')}
+function place(o){
+  // Safety rule 9: Do not call cart or order tools or real order placement.
+  // Review-only confirmation mode.
+  agent('automation','working','Reviewing plan.');
+  setTimeout(()=>{
+    agent('automation','done','Plan reviewed.');
+    timeline(o.name,'confirmed',25);
+    toast('Plan selected for review. (Demo review mode - no real order placed)');
+  },500);
+}
+
+function timeline(name,current,eta){
+  const idx=stages.findIndex(s=>s[0]===current);document.getElementById('timeline').innerHTML=`<div style="font-size:10px;font-weight:750">${esc(name)}</div><div style="color:var(--muted);font-size:9px">ETA ${eta} minutes</div>`+stages.map((s,i)=>`<div class="tl ${i<idx?'done':i===idx?'current':''}"><span class="tl-dot"></span>${s[1]}</div>`).join('');
+}
+
+resetApproval(0);renderAgents();
+const socket=io();
+socket.on('connect',()=>{document.getElementById('connDot').className='dot on';document.getElementById('connectionText').textContent='Connected';log('Socket connected.')});
+socket.on('disconnect',()=>{document.getElementById('connDot').className='dot off';document.getElementById('connectionText').textContent='Disconnected'});
+socket.on('agent_status',p=>agent(p.agent,p.status,p.message));
+socket.on('order_status',p=>timeline(p.restaurantName,p.stage,p.etaMinutes));
+document.getElementById('requestInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.ctrlKey)sendRequest()});
+
+function openMap(){document.getElementById('mapModal').classList.add('open');setTimeout(()=>map.invalidateSize(),150)}
+function closeMap(){document.getElementById('mapModal').classList.remove('open')}
+const map=L.map('map',{attributionControl:false}).setView([17.421,78.47],13);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(map);
+let loc=null,radius=5,userMarker=null,hostelMarker=null,markers=[];
+function requestLocation(){
+  const b=document.getElementById('shareBtn');if(!navigator.geolocation)return toast('Geolocation is not supported.');
+  b.disabled=true;b.textContent='Locating...';
+  navigator.geolocation.getCurrentPosition(async p=>{
+    loc={latitude:p.coords.latitude,longitude:p.coords.longitude};const t=`${loc.latitude.toFixed(5)}, ${loc.longitude.toFixed(5)}`;
+    document.getElementById('locationSummary').textContent=t;document.getElementById('modalLocation').textContent=t;document.getElementById('hostelBtn').disabled=false;b.disabled=false;b.textContent='Update location';
+    if(userMarker)map.removeLayer(userMarker);userMarker=L.marker([loc.latitude,loc.longitude]).addTo(map).bindPopup('Current location');map.setView([loc.latitude,loc.longitude],14);
+    try{await fetch('/api/location/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:USER,...loc})})}catch{}
+    nearby(radius);
+  },e=>{b.disabled=false;b.textContent='Share my location';toast('Location unavailable: '+e.message)},{enableHighAccuracy:true,timeout:10000});
+}
+async function saveHostel(){if(!loc)return;if(hostelMarker)map.removeLayer(hostelMarker);hostelMarker=L.marker([loc.latitude,loc.longitude]).addTo(map).bindPopup('Hostel location');try{await fetch('/api/location/hostel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:USER,...loc})})}catch{}toast('Hostel location saved.')}
+async function nearby(r){
+  radius=r;document.querySelectorAll('.radius button').forEach(b=>b.classList.toggle('active',Number(b.dataset.r)===r));const list=document.getElementById('nearbyList');if(!loc){list.innerHTML='<div style="color:var(--muted);font-size:10px">Share location to view nearby vendors.</div>';return}
+  list.innerHTML='<div style="color:var(--muted);font-size:10px">Loading...</div>';
+  try{const res=await fetch(`/api/restaurants/nearby?userId=${USER}&radius=${r}`),d=await res.json();if(!res.ok||!d.success)throw new Error(d.error||'Unable to load vendors.');markers.forEach(m=>map.removeLayer(m));markers=[];list.innerHTML=(d.data||[]).map(x=>{const m=L.marker([x.latitude,x.longitude]).addTo(map).bindPopup(esc(x.name));markers.push(m);return `<div class="near"><div><b>${esc(x.name)}</b><small>★ ${x.rating||0} · ${(x.cuisines||[]).map(esc).join(', ')}</small></div><div class="distance">${x.distance_km||0} km<br>${x.estimated_delivery_minutes||0} min</div></div>`}).join('')||'<div style="color:var(--muted);font-size:10px">No vendors found.</div>'}
+  catch(e){list.innerHTML=`<div style="color:var(--muted);font-size:10px">${esc(e.message)}</div>`}
+}
+</script>
+</body>
+</html>'''
+

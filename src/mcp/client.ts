@@ -1,112 +1,355 @@
-import axios from 'axios';
-import { logger } from '../utils/logger';
+import {
+  Client
+} from '@modelcontextprotocol/sdk/client/index.js';
+
+import {
+  StdioClientTransport
+} from '@modelcontextprotocol/sdk/client/stdio.js';
+
+import {
+  logger
+} from '../utils/logger';
+
+type MCPArguments =
+  Record<string, unknown>;
 
 export class MCPClient {
-  private foodEndpoint = process.env.SWIGGY_MCP_FOOD_ENDPOINT;
-  private instamarfEndpoint = process.env.SWIGGY_MCP_INSTAMART_ENDPOINT;
-  private dineoutEndpoint = process.env.SWIGGY_MCP_DINEOUT_ENDPOINT;
-  private mcpKey = process.env.SWIGGY_MCP_KEY;
+  private readonly client =
+    new Client({
+      name:
+        'swiggy-autonomous-hostel-food-agent',
 
-  // Food MCP Tools
-  async searchRestaurants(params: any) {
-    logger.debug('Calling searchRestaurants MCP tool');
-    
-    return await this.callMCP('swiggy-food', 'search_restaurants', params);
-  }
-
-  async getRestaurantMenu(restaurantId: string) {
-    logger.debug(`Getting menu for restaurant ${restaurantId}`);
-    
-    return await this.callMCP('swiggy-food', 'get_restaurant_menu', {
-      restaurant_id: restaurantId
+      version:
+        '1.0.0'
     });
-  }
 
-  async updateFoodCart(cartParams: any) {
-    logger.debug('Updating food cart');
-    
-    return await this.callMCP('swiggy-food', 'update_food_cart', cartParams);
-  }
+  private transport:
+    StdioClientTransport | null = null;
 
-  async placeFoodOrder(orderParams: any) {
-    logger.debug('Placing food order');
-    
-    return await this.callMCP('swiggy-food', 'place_food_order', orderParams);
-  }
+  private connected = false;
 
-  // Instamart MCP Tools
-  async searchProducts(query: string) {
-    logger.debug(`Searching products: ${query}`);
-    
-    return await this.callMCP('swiggy-instamart', 'search_products', {
-      query
-    });
-  }
+  private connecting:
+    Promise<void> | null = null;
 
-  async updateInstamarfCart(cartParams: any) {
-    logger.debug('Updating Instamart cart');
-    
-    return await this.callMCP('swiggy-instamart', 'update_cart', cartParams);
-  }
+  /**
+   * Connect to Swiggy Food MCP.
+   *
+   * mcp-remote handles:
+   * - OAuth login
+   * - Phone and OTP authentication
+   * - Access-token storage
+   * - MCP communication
+   */
+  async connect(): Promise<void> {
+    if (this.connected) {
+      return;
+    }
 
-  // Dineout MCP Tools
-  async searchDineoutRestaurants(params: any) {
-    logger.debug('Searching Dineout restaurants');
-    
-    return await this.callMCP('swiggy-dineout', 'search_restaurants_dineout', params);
-  }
+    if (this.connecting) {
+      return this.connecting;
+    }
 
-  async bookTable(bookingParams: any) {
-    logger.debug('Booking table at restaurant');
-    
-    return await this.callMCP('swiggy-dineout', 'book_table', bookingParams);
-  }
+    this.connecting =
+      this.openConnection();
 
-  // Generic MCP call
-  private async callMCP(service: string, method: string, params: any) {
     try {
-      const payload = {
-        jsonrpc: '2.0',
-        id: `req_${Date.now()}`,
-        method,
-        params
-      };
+      await this.connecting;
+    } finally {
+      this.connecting = null;
+    }
+  }
 
-      logger.info(`Calling MCP ${service}/${method}`);
+  private async openConnection():
+    Promise<void> {
+    const isWindows =
+      process.platform === 'win32';
 
-      // In production, route to appropriate MCP endpoint
-      const endpoint = this.getEndpoint(service);
-      
-      const response = await axios.post(endpoint, payload, {
-        headers: {
-          'Authorization': `Bearer ${this.mcpKey}`,
-          'Content-Type': 'application/json'
-        },
-        timeout: 15000
+    this.transport =
+      new StdioClientTransport({
+        command:
+          isWindows
+            ? 'cmd.exe'
+            : 'npx',
+
+        args:
+          isWindows
+            ? [
+                '/c',
+                'npx',
+                '-y',
+                'mcp-remote',
+                'https://mcp.swiggy.com/food'
+              ]
+            : [
+                '-y',
+                'mcp-remote',
+                'https://mcp.swiggy.com/food'
+              ],
+
+        stderr:
+          'inherit'
       });
 
-      if (response.data.error) {
-        logger.error(`MCP error: ${response.data.error.message}`);
-        throw new Error(response.data.error.message);
-      }
+    logger.info(
+      'Connecting to Swiggy Food MCP...'
+    );
 
-      return response.data.result;
+    await this.client.connect(
+      this.transport
+    );
+
+    this.connected = true;
+
+    logger.info(
+      'Connected to Swiggy Food MCP.'
+    );
+  }
+
+  /**
+   * Return all tools exposed by
+   * Swiggy Food MCP.
+   */
+  async listTools() {
+    await this.connect();
+
+    return this.client.listTools();
+  }
+
+  /**
+   * Generic MCP tool caller.
+   */
+  async callTool(
+    toolName: string,
+    argumentsValue:
+      MCPArguments = {}
+  ) {
+    await this.connect();
+
+    logger.info(
+      `Calling Swiggy MCP tool: ${toolName}`
+    );
+
+    try {
+      return await this.client.callTool({
+        name:
+          toolName,
+
+        arguments:
+          argumentsValue
+      });
     } catch (error) {
-      logger.error(`Error calling MCP ${service}/${method}:`, error);
+      logger.error(
+        `Swiggy MCP tool failed: ${toolName}`,
+        error
+      );
+
       throw error;
     }
   }
 
-  private getEndpoint(service: string): string {
-    switch (service) {
-      case 'swiggy-food':
-        return this.foodEndpoint || '';
-      case 'swiggy-instamart':
-        return this.instamarfEndpoint || '';
-      case 'swiggy-dineout':
-        return this.dineoutEndpoint || '';
-      default:
-        throw new Error(`Unknown service: ${service}`);
+  /**
+   * First test call.
+   *
+   * Returns the authenticated user's
+   * saved Swiggy delivery addresses.
+   */
+  async getAddresses() {
+    return this.callTool(
+      'get_addresses'
+    );
+  }
+
+  /**
+   * Search restaurants using an address
+   * returned by get_addresses.
+   */
+  async searchRestaurants(
+    addressId: string,
+    query: string
+  ) {
+    return this.callTool(
+      'search_restaurants',
+      {
+        addressId,
+        query
+      }
+    );
+  }
+
+  /**
+   * Search menu items such as biryani,
+   * pizza, meals, etc.
+   */
+  async searchMenu(
+    addressId: string,
+    query: string,
+    vegFilter?: 0 | 1
+  ) {
+    const argumentsValue:
+      MCPArguments = {
+        addressId,
+        query
+      };
+
+    if (
+      vegFilter !== undefined
+    ) {
+      argumentsValue.vegFilter =
+        vegFilter;
     }
+
+    return this.callTool(
+      'search_menu',
+      argumentsValue
+    );
+  }
+
+  /**
+   * Get the full menu for one
+   * restaurant.
+   */
+  async getRestaurantMenu(
+    restaurantId: string
+  ) {
+    return this.callTool(
+      'get_restaurant_menu',
+      {
+        restaurantId
+      }
+    );
+  }
+
+  /**
+   * Add, remove or update food-cart
+   * items.
+   *
+   * Use menu item IDs returned by
+   * search_menu or get_restaurant_menu.
+   */
+  async updateFoodCart(
+    cartArguments: MCPArguments
+  ) {
+    return this.callTool(
+      'update_food_cart',
+      cartArguments
+    );
+  }
+
+  /**
+   * Read the authenticated user's
+   * current Swiggy food cart.
+   */
+  async getFoodCart() {
+    return this.callTool(
+      'get_food_cart'
+    );
+  }
+
+  /**
+   * Clear the current Swiggy food cart.
+   */
+  async flushFoodCart() {
+    return this.callTool(
+      'flush_food_cart'
+    );
+  }
+
+  /**
+   * Fetch available food coupons.
+   */
+  async fetchFoodCoupons() {
+    return this.callTool(
+      'fetch_food_coupons'
+    );
+  }
+
+  /**
+   * Apply a coupon to the current cart.
+   */
+  async applyFoodCoupon(
+    code: string
+  ) {
+    return this.callTool(
+      'apply_food_coupon',
+      {
+        code
+      }
+    );
+  }
+
+  /**
+   * Place a real Swiggy order.
+   *
+   * This must only be called after the
+   * user reviews and confirms the cart.
+   */
+  async placeFoodOrder(
+    paymentMethod:
+      'COD' = 'COD'
+  ) {
+    return this.callTool(
+      'place_food_order',
+      {
+        paymentMethod
+      }
+    );
+  }
+
+  /**
+   * Get active Swiggy food orders.
+   */
+  async getFoodOrders() {
+    return this.callTool(
+      'get_food_orders'
+    );
+  }
+
+  /**
+   * Get details of one food order.
+   */
+  async getFoodOrderDetails(
+    orderId: string
+  ) {
+    return this.callTool(
+      'get_food_order_details',
+      {
+        orderId
+      }
+    );
+  }
+
+  /**
+   * Track one order or all active
+   * orders.
+   */
+  async trackFoodOrder(
+    orderId?: string
+  ) {
+    return this.callTool(
+      'track_food_order',
+      orderId
+        ? {
+            orderId
+          }
+        : {}
+    );
+  }
+
+  /**
+   * Close the MCP connection.
+   */
+  async close(): Promise<void> {
+    if (!this.connected) {
+      return;
+    }
+
+    await this.client.close();
+
+    this.connected = false;
+    this.transport = null;
+
+    logger.info(
+      'Swiggy Food MCP connection closed.'
+    );
   }
 }

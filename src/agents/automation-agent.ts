@@ -1,4 +1,7 @@
 import { logger } from '../utils/logger';
+import { broadcast } from '../services/socket-service';
+import { Coordinates, estimateDeliveryMinutes, haversineDistanceKm } from '../utils/geo';
+import { DeliveryAgent } from './delivery-agent';
 
 export interface Workflow {
   id?: string;
@@ -10,8 +13,123 @@ export interface Workflow {
   enabled: boolean;
 }
 
+export type OrderStage = 'confirmed' | 'preparing' | 'out_for_delivery' | 'delivered';
+
+export interface OrderRecord {
+  orderId: string;
+  userId: string;
+  restaurantName: string;
+  items: string[];
+  amount: number;
+  stage: OrderStage;
+  createdAt: string;
+  etaMinutes: number;
+  restaurantLocation?: Coordinates;
+  userLocation?: Coordinates;
+}
+
+const STAGE_SEQUENCE: OrderStage[] = ['confirmed', 'preparing', 'out_for_delivery', 'delivered'];
+const STAGE_LABELS: Record<OrderStage, string> = {
+  confirmed: 'Order confirmed',
+  preparing: 'Restaurant is preparing your food',
+  out_for_delivery: 'Out for delivery',
+  delivered: 'Delivered — enjoy your meal!'
+};
+// Delay (ms) before moving to each stage — kept short so a demo doesn't need to wait long
+const STAGE_DELAYS_MS = [0, 3000, 7000, 15000];
+
+const deliveryAgent = new DeliveryAgent();
+
 export class AutomationAgent {
   private workflows: Map<string, Workflow> = new Map();
+  private orders: Map<string, OrderRecord> = new Map();
+
+  async placeOrder(input: {
+    userId: string;
+    restaurantName: string;
+    items: string[];
+    amount: number;
+    restaurantLocation?: Coordinates;
+    userLocation?: Coordinates;
+  }): Promise<OrderRecord> {
+    const orderId = `ord_${Date.now()}`;
+
+    const etaMinutes =
+      input.restaurantLocation && input.userLocation
+        ? estimateDeliveryMinutes(haversineDistanceKm(input.restaurantLocation, input.userLocation))
+        : 25 + Math.round(Math.random() * 10);
+
+    const order: OrderRecord = {
+      orderId,
+      userId: input.userId,
+      restaurantName: input.restaurantName,
+      items: input.items,
+      amount: input.amount,
+      stage: 'confirmed',
+      createdAt: new Date().toISOString(),
+      etaMinutes,
+      restaurantLocation: input.restaurantLocation,
+      userLocation: input.userLocation
+    };
+
+    this.orders.set(orderId, order);
+    logger.info(`Automation Agent: Order ${orderId} placed for ${input.userId} at ${input.restaurantName}`);
+
+    broadcast('order_status', {
+      orderId,
+      stage: 'confirmed',
+      message: STAGE_LABELS.confirmed,
+      etaMinutes,
+      restaurantName: input.restaurantName
+    });
+
+    this.runTimeline(orderId);
+
+    return order;
+  }
+
+  async getOrder(orderId: string): Promise<OrderRecord | null> {
+    return this.orders.get(orderId) || null;
+  }
+
+  async listOrders(userId: string): Promise<OrderRecord[]> {
+    return Array.from(this.orders.values())
+      .filter(o => o.userId === userId)
+      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  }
+
+  private runTimeline(orderId: string) {
+    // Schedule each subsequent stage transition; this is a simulation
+    // (no real delivery partner integration exists yet)
+    STAGE_SEQUENCE.slice(1).forEach((stage, idx) => {
+      setTimeout(() => {
+        const order = this.orders.get(orderId);
+        if (!order) return;
+
+        order.stage = stage;
+        this.orders.set(orderId, order);
+
+        logger.info(`Automation Agent: Order ${orderId} → ${stage}`);
+        broadcast('order_status', {
+          orderId,
+          stage,
+          message: STAGE_LABELS[stage],
+          etaMinutes: order.etaMinutes,
+          restaurantName: order.restaurantName
+        });
+
+        // Kick off the simulated delivery movement once the order leaves the restaurant
+        if (stage === 'out_for_delivery' && order.restaurantLocation && order.userLocation) {
+          deliveryAgent.simulateDelivery({
+            orderId,
+            userId: order.userId,
+            from: order.restaurantLocation,
+            to: order.userLocation
+          });
+        }
+      }, STAGE_DELAYS_MS[idx + 1]);
+    });
+  }
 
   async createWorkflow(workflow: Workflow): Promise<any> {
     logger.info(`Automation Agent: Creating workflow for user ${workflow.userId}`);
