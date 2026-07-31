@@ -926,34 +926,29 @@ app.get(
   }
 );
 
-// Create HTTP server
-const httpServer =
-  http.createServer(app);
+/// Start HTTP server and Socket.IO only on the local computer
+if (process.env.VERCEL !== '1') {
+  const httpServer = http.createServer(app);
 
-// Attach Socket.IO
-initializeSocket(
-  httpServer
-);
+  initializeSocket(httpServer);
 
-// Start server
-httpServer.listen(
-  serverPort,
-  () => {
-    logger.info(
-      `🚀 Server running on port ${serverPort}`
-    );
+  httpServer.listen(
+    serverPort,
+    () => {
+      logger.info(
+        `🚀 Server running on port ${serverPort}`
+      );
 
-    logger.info(
-      '🔌 Socket.io realtime layer active'
-    );
+      logger.info(
+        '🔌 Socket.io realtime layer active'
+      );
 
-    logger.info(
-      `🌐 Open http://localhost:${serverPort}`
-    );
-  }
-);
+      logger.info(
+        `🌐 Open http://localhost:${serverPort}`
+      );
+    }
+  );
+}
 
-// Export for testing
-export {
-  app
-};
+// Required by Vercel
+export default app;
